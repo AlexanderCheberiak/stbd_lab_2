@@ -17,15 +17,14 @@ MONGO_URI = "mongodb://localhost:27017"
 MONGO_DB_NAME = "RealEstateDB"
 MONGO_COLL_NAME = "property_details_bench"
 
-ITEMS_COUNT = 10000 
+ITEMS_COUNT = 100000 
 fake = Faker('uk_UA')
 
 # --- ГЕНЕРАТОР ДАНИХ ---
 def generate_fake_data(count):
     data = []
-    print("🎲 Підготовка даних у пам'яті...")
+    print(" Підготовка даних у пам'яті...")
     for i in range(count):
-        # Гнучкі характеристики
         details = {
             "description": fake.sentence(),
             "area": round(random.uniform(30.0, 200.0), 2),
@@ -36,9 +35,7 @@ def generate_fake_data(count):
             },
             "features": random.sample(["Паркінг", "Балкон", "Охорона", "Wi-Fi", "Меблі"], k=random.randint(1, 3))
         }
-        
-        # Основні поля для MySQL
-        # ВИПРАВЛЕННЯ: address_id тепер унікальний (i + 1)
+
         sql_part = {
             "title": fake.catch_phrase(),
             "address_id": i + 1, 
@@ -50,9 +47,9 @@ def generate_fake_data(count):
         data.append((sql_part, details))
     return data
 
-# --- ДОПОМІЖНА: СТВОРЕННЯ АДРЕС ---
+# --- СТВОРЕННЯ АДРЕС ---
 def populate_addresses(cursor, conn, count):
-    print(f"🏗️ Створення {count} унікальних адрес у БД...")
+    print(f" Створення {count} унікальних адрес у БД...")
     
     query = """
         INSERT INTO Addresses (region, city, street, building_number, created_by)
@@ -64,22 +61,16 @@ def populate_addresses(cursor, conn, count):
     
     cursor.executemany(query, values)
     conn.commit()
-    print("✅ Адреси створено.")
+    print(" Адреси створено.")
 
 # --- ОЧИЩЕННЯ БАЗ ---
 def clear_databases(cursor, mongo_coll):
-    print("🧹 Очищення таблиць та колекцій...")
+    print(" Очищення таблиць та колекцій...")
     
     cursor.execute("SET FOREIGN_KEY_CHECKS = 0")
-    
-    # Видаляємо тригер, щоб дозволити DELETE
     cursor.execute("DROP TRIGGER IF EXISTS trg_Properties_BeforeDelete_PreventHardDelete")
-    
-    # Очищаємо Properties
     cursor.execute("DELETE FROM Properties")
     cursor.execute("ALTER TABLE Properties AUTO_INCREMENT = 1")
-
-    # Очищаємо Addresses (тепер це обов'язково)
     cursor.execute("DELETE FROM Addresses")
     cursor.execute("ALTER TABLE Addresses AUTO_INCREMENT = 1")
     
@@ -102,7 +93,7 @@ def clear_databases(cursor, mongo_coll):
 
 # --- ТЕСТ 1: MySQL Native JSON ---
 def benchmark_mysql_json(cursor, conn, dataset):
-    print(f"--- 🚀 ТЕСТ 1: MySQL Native JSON ({ITEMS_COUNT} записів) ---")
+    print(f"---  ТЕСТ 1: MySQL Native JSON ({ITEMS_COUNT} записів) ---")
     
     start_time = time.time()
     
@@ -124,11 +115,11 @@ def benchmark_mysql_json(cursor, conn, dataset):
     conn.commit()
     
     duration = time.time() - start_time
-    print(f"✅ Запис завершено за: {duration:.4f} сек")
+    print(f" Запис завершено за: {duration:.4f} сек")
     return duration
 
 def benchmark_search_mysql_json(cursor):
-    print("--- 🔍 ПОШУК MySQL JSON ---")
+    print("--- ПОШУК MySQL JSON ---")
     start_time = time.time()
     
     # Знайти квартири площею > 50, де є "Паркінг"
@@ -141,12 +132,12 @@ def benchmark_search_mysql_json(cursor):
     results = cursor.fetchall()
     
     duration = time.time() - start_time
-    print(f"✅ Знайдено {len(results)} записів за: {duration:.4f} сек")
+    print(f" Знайдено {len(results)} записів за: {duration:.4f} сек")
     return duration
 
-# --- ТЕСТ 2: Polyglot (MySQL + MongoDB) ---
+# --- ТЕСТ 2: MySQL + MongoDB ---
 def benchmark_polyglot(cursor, conn, mongo_coll, dataset):
-    print(f"\n--- 🚀 ТЕСТ 2: Polyglot Persistence ({ITEMS_COUNT} записів) ---")
+    print(f"\n---  ТЕСТ 2: MySQL + MongoDB ({ITEMS_COUNT} записів) ---")
     
     start_time = time.time()
     
@@ -177,11 +168,11 @@ def benchmark_polyglot(cursor, conn, mongo_coll, dataset):
     conn.commit()
     
     duration = time.time() - start_time
-    print(f"✅ Запис завершено за: {duration:.4f} сек")
+    print(f" Запис завершено за: {duration:.4f} сек")
     return duration
 
 def benchmark_search_polyglot(cursor, mongo_coll):
-    print("--- 🔍 ПОШУК Polyglot (App-side Join) ---")
+    print("---  ПОШУК MongoDB ---")
     start_time = time.time()
     
     # 1. Пошук в Mongo
@@ -205,7 +196,7 @@ def benchmark_search_polyglot(cursor, mongo_coll):
     results = cursor.fetchall()
     
     duration = time.time() - start_time
-    print(f"✅ Знайдено {len(results)} записів за: {duration:.4f} сек")
+    print(f" Знайдено {len(results)} записів за: {duration:.4f} сек")
     return duration
 
 
@@ -223,7 +214,6 @@ def main():
         
         # --- ТЕСТ 1 ---
         clear_databases(cursor, mongo_coll)
-        # ВАЖЛИВО: Створюємо адреси перед кожним тестом, бо clear їх видаляє
         populate_addresses(cursor, mysql_conn, ITEMS_COUNT) 
         
         t1_write = benchmark_mysql_json(cursor, mysql_conn, dataset)
@@ -238,9 +228,9 @@ def main():
         
         # --- ПІДСУМКИ ---
         print("\n" + "="*30)
-        print("📊 РЕЗУЛЬТАТИ БЕНЧМАРКУ")
+        print(" РЕЗУЛЬТАТИ БЕНЧМАРКУ")
         print("="*30)
-        print(f"{'Операція':<20} | {'MySQL JSON':<10} | {'Polyglot':<10}")
+        print(f"{'Операція':<20} | {'MySQL JSON':<10} | {'MySQL + MongoDB':<10}")
         print("-" * 50)
         print(f"{'Вставка (Write)':<20} | {t1_write:.4f} s   | {t2_write:.4f} s")
         print(f"{'Пошук (Read)':<20} | {t1_read:.4f} s   | {t2_read:.4f} s")
