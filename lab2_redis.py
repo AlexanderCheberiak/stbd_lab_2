@@ -51,7 +51,7 @@ def real_estate_caching_demo():
         r.set(cache_key, json.dumps(data), ex=60)
         
         duration = time.time() - start_time
-        print(f"💾 Завантажено з DB і збережено в кеш за {duration:.4f} сек")
+        print(f"Завантажено з DB і збережено в кеш за {duration:.4f} сек")
         return data
 
     # Симуляція користувачів
